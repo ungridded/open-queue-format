@@ -1,0 +1,37 @@
+---
+# Minimum valid OQF v0.1 item requires ONLY `status`. Delete optional fields you do not need.
+# Name the file `<id>-<slug>.md` using 4-8 lowercase hex chars (e.g., `q-a7f3-fix-null-token.md`).
+id: q-0000
+title: Replace with concise action-oriented title
+description: Replace with a one-sentence summary for directory maps and CLI scan digests.
+status: open                       # triage | open | blocked | needs-human | done | dropped
+priority: p2                       # p0 | p1 | p2 | p3 | p4 (default: p2)
+effort: m                          # xs | s | m | l | xl (default: m)
+mode: autonomous                   # autonomous (requires done_when) | interactive
+capabilities: [local-code]         # vendor-neutral capability slugs
+tags: []
+blocked_by: []                     # in-bundle item IDs that must reach status: done first
+created: { by: "agent/planner-v1", at: "2026-10-15T00:00:00Z" }
+start_from:
+  - src/example.py
+deliver_to:
+  - src/example.py
+  - tests/test_example.py
+done_when:
+  - "Replace with concrete, verifiable outcome landed in deliver_to"
+  - "Relevant unit tests or validation checks pass"
+---
+
+## Context
+
+State the problem, constraints, and why this work matters so a fresh session can execute without prior chat history.
+
+## Steps
+
+1. Inspect the files listed in `start_from`.
+2. Land durable changes in `deliver_to`.
+3. Verify every criterion in `done_when` before closing with `status: done`.
+
+## Acceptance
+
+List exact commands or checks used to confirm completion (for `status: needs-human` items, replace `## Steps` and `## Acceptance` with a concise single-step `## Human Gate`).

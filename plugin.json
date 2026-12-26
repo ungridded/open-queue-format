@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "name": "oqf",
+  "display_name": "Open Queue Format",
+  "version": "0.1.0",
+  "description": "Portable Agent Skills for managing, validating, scanning, and executing Open Queue Format (OQF) v0.1 work queues.",
+  "license": "MIT",
+  "author": {
+    "name": "Open Queue Format Contributors"
+  },
+  "homepage": "https://github.com/ungridded/open-queue-format",
+  "repository": "https://github.com/ungridded/open-queue-format"
+}

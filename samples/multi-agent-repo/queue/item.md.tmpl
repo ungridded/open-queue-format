@@ -1,0 +1,31 @@
+---
+id: q-0000
+title: Replace with concise action-oriented title
+description: One-sentence summary for queue maps and scanner tables.
+status: open
+priority: p2
+effort: m
+mode: autonomous
+capabilities: [local-code]
+tags: []
+blocked_by: []
+created: { by: "agent/planner-v1", at: "2026-10-15T00:00:00Z" }
+start_from:
+  - src/webhook.py
+deliver_to:
+  - src/webhook.py
+  - tests/test_webhook.py
+done_when:
+  - "Concrete, verifiable deliverable landed in deliver_to"
+  - "pytest passes in tests/test_webhook.py"
+---
+
+## Context
+
+Background and constraints for a fresh worker session.
+
+## Steps
+
+1. Inspect `start_from` files.
+2. Land durable changes in `deliver_to`.
+3. Verify every `done_when` condition before setting `status: done`.

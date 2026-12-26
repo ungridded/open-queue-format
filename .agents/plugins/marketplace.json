@@ -1,0 +1,32 @@
+{
+  "name": "open-queue-format",
+  "version": "0.1.0",
+  "description": "Official plugin marketplace for Open Queue Format (OQF) Agent Skills.",
+  "interface": {
+    "displayName": "Open Queue Format",
+    "description": "Agent Skills for Open Queue Format (OQF) v0.1 work queues."
+  },
+  "owner": {
+    "name": "Open Queue Format Contributors"
+  },
+  "plugins": [
+    {
+      "name": "oqf",
+      "version": "0.1.0",
+      "description": "Manage, validate, scan, and execute Open Queue Format (OQF) v0.1 work queues, session handoffs, triage inboxes, and credit-burn backlogs.",
+      "author": {
+        "name": "Open Queue Format Contributors"
+      },
+      "license": "MIT",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

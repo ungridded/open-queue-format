@@ -1,0 +1,13 @@
+# Local agent knowledge base & raw research scratch (persisted on disk, excluded from git)
+/kb/
+/sources/
+/.tools/
+
+# Python / tests / editors
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
