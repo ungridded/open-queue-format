@@ -7,6 +7,7 @@ import getpass
 import json
 from pathlib import Path
 import re
+import tempfile
 import unittest
 
 from tests import (
@@ -15,6 +16,7 @@ from tests import (
     VALIDATE_SCRIPT,
     load_script_module,
     run_cli_main,
+    write_files,
 )
 
 validate = load_script_module("oqf_validate", VALIDATE_SCRIPT)
@@ -188,6 +190,45 @@ class TestSkillsAndPluginManifests(unittest.TestCase):
         self.assertEqual(t_state, "ok", str(t_err))
         self.assertEqual(t_meta.get("status"), "open")
 
+    def test_operating_profiles_and_item_template_strict_validation(self) -> None:
+        profile_budgets = [
+            (REPO_ROOT / "profiles" / "OQF-LITE.md", 75),
+            (REPO_ROOT / "profiles" / "OQF-TOOLLESS.md", 160),
+        ]
+        for profile_path, max_lines in profile_budgets:
+            rel = profile_path.relative_to(REPO_ROOT).as_posix()
+            with self.subTest(profile=rel):
+                self.assertTrue(profile_path.is_file(), f"Missing {rel}")
+                lines = profile_path.read_text(encoding="utf-8").splitlines()
+                self.assertGreater(len(lines), 0, f"Empty {rel}")
+                self.assertLessEqual(
+                    len(lines),
+                    max_lines,
+                    f"{rel} exceeds line budget ({len(lines)} > {max_lines})",
+                )
+
+        tmpl_text = (
+            REPO_ROOT / "skills" / "oqf-manage" / "assets" / "item.md.tmpl"
+        ).read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "repo"
+            (ws / ".git").mkdir(parents=True)
+            bundle = ws / "queue"
+            write_files(
+                bundle,
+                {
+                    "index.md": '---\noqf_version: "0.1"\n---\n',
+                    "draft-item.md": tmpl_text,
+                },
+            )
+            code, out, err = run_cli_main(validate.main, [str(bundle), "--strict", "--json"])
+            self.assertEqual(code, 0, f"item.md.tmpl failed strict validation: {err}\n{out}")
+            payload = json.loads(out)
+            self.assertTrue(payload["conformant"])
+            self.assertEqual(payload["errors"], 0)
+            self.assertEqual(payload["warnings"], 0)
+            self.assertEqual(payload["items_checked"], 1)
+
     def test_plugin_and_marketplace_json_manifests(self) -> None:
         cc_plugin_dir = "." + "".join(_VENDOR_PARTS[0]) + "-plugin"
         direct_plugin_manifests = [
@@ -242,6 +283,8 @@ class TestDocumentationLinksAndPublicSafetyAudit(unittest.TestCase):
     def test_local_markdown_links_and_anchors_in_readme_and_usecases(self) -> None:
         doc_files = [
             REPO_ROOT / "README.md",
+            REPO_ROOT / "profiles" / "OQF-LITE.md",
+            REPO_ROOT / "profiles" / "OQF-TOOLLESS.md",
             REPO_ROOT / "usecases" / "okf" / "README.md",
             REPO_ROOT / "samples" / "minimal-repo" / "README.md",
             REPO_ROOT / "samples" / "multi-agent-repo" / "README.md",
@@ -274,7 +317,7 @@ class TestDocumentationLinksAndPublicSafetyAudit(unittest.TestCase):
 
     def test_public_safety_and_vendor_neutrality_audit(self) -> None:
         audited_files: list[Path] = [REPO_ROOT / "SPEC.md", REPO_ROOT / "README.md"]
-        for subdir in ("skills", "samples", "usecases", "tests"):
+        for subdir in ("profiles", "skills", "samples", "usecases", "tests"):
             base = REPO_ROOT / subdir
             for p in sorted(base.rglob("*")):
                 if p.is_file() and "__pycache__" not in p.parts and not p.name.endswith(".pyc"):

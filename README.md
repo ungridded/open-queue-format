@@ -11,9 +11,10 @@ Open Queue Format (OQF) is a standalone, vendor-neutral, plain-text open standar
 > - **Zero required software** — If you can `cat` a file, you can read an OQF queue. If you can edit text and `git commit`, you can produce, claim, and ship work items anywhere, including clean sandboxes and offline clones.
 > - **Anyone can produce and consume OQF** — Humans in an editor or git web UI, coding and research agents across separate sessions, CI pipelines, or lightweight deterministic scripts.
 >
-> **The format itself is the core contribution.** The portable [Agent Skills](#agent-skills--reference-scripts), dependency-minimal validator and cross-repository scanner scripts (`validate.py` and `scan.py`), [sample repositories](samples/), and [companion guides](usecases/) shipped in this repository exist to make OQF immediately actionable at both ends—queue maintenance and work execution.
+> **The format itself is the core contribution.** The standalone zero-install [Operating Profiles](#operating-profiles-which-tier-should-i-use) (`OQF-Lite` and `OQF-Toolless`), portable [Agent Skills](#agent-skills--reference-scripts) paired with dependency-minimal validator and cross-repository scanner scripts (`validate.py` and `scan.py`), [sample repositories](samples/), and [companion guides](usecases/) shipped in this repository make OQF immediately actionable across solo local models, locked-down environments, and multi-agent fleets.
 >
 > **See OQF in practice:**
+> - [`profiles/`](profiles/) — Copy-pasteable zero-install operating profiles ([`OQF-LITE.md`](profiles/OQF-LITE.md) and [`OQF-TOOLLESS.md`](profiles/OQF-TOOLLESS.md))
 > - [`samples/minimal-repo/`](samples/minimal-repo/) — Minimal standalone queue in a small software repository
 > - [`samples/multi-agent-repo/`](samples/multi-agent-repo/) — Multi-lane repository with leases, capability routing, human gates, and compacted history
 > - [`usecases/okf/`](usecases/okf/) — Optional companion guide for pairing OQF operational queues with an Open Knowledge Format (OKF) bundle
@@ -148,6 +149,19 @@ To keep active queues fast indefinitely, completed (`done`) and cancelled (`drop
 2. **Log-and-Evict** — Prepend a dated outcome bullet with landed `outputs` paths under `## YYYY-MM-DD` in `queue/log.md`, prune the closed ID from active `blocked_by` lists, and delete the file (relying on git history for full prose).
 
 Validators emit hygiene warnings whenever `handoff.md` exceeds 150 lines or 8 KiB, `triage.md` exceeds 50 open bullets or 8 KiB, or more than 20 terminal items sit uncompacted outside `archive/`.
+
+## Operating Profiles: Which Tier Should I Use?
+
+All three operating tiers target **the exact same OQF v0.1 specification ([SPEC.md](SPEC.md))** and pass `validate.py --strict` without format forks. Select **one** profile per machine or agent client so smaller context windows never pay the token tax of multi-agent or CLI rules they do not use:
+
+| Tier & Profile | Best Fit | Setup | Prompt Budget | Capabilities |
+| :--- | :--- | :--- | :--- | :--- |
+| **Tier 1: [`OQF-Lite`](profiles/OQF-LITE.md)** | Small local models (~3B–8B) or solo backlogs (1 worker at a time, `<20` active items) | Zero-install: paste [`profiles/OQF-LITE.md`](profiles/OQF-LITE.md) into `AGENTS.md` or your system prompt | ~50 lines (~600 tokens) | 4 flat keys (`status`, `priority`, `start_from`, `deliver_to`), descriptive stem IDs, progressive `- [x]` check-off, `triage.md` 2-path unknowns stop rule, self-cleaning archive-on-close (`mv` to `queue/archive/`) |
+| **Tier 2: [`OQF-Toolless`](profiles/OQF-TOOLLESS.md)** | Capable local (~14B–32B) or frontier models on locked-down / zero-install systems | Zero-install: paste [`profiles/OQF-TOOLLESS.md`](profiles/OQF-TOOLLESS.md) into `AGENTS.md` or your system prompt | ~130 lines (~1.5k tokens) | Full single-repo OQF v0.1 with zero custom scripts: `handoff.md` progressive disclosure, all 6 statuses, `blocked_by`, optional `claim:` leases (`date -u`), `triage.md` unknowns workflow, archive-on-close, 6-point manual self-check |
+| **Tier 3: `OQF-Plugin` ([`oqf-work`](skills/oqf-work/SKILL.md) + [`oqf-manage`](skills/oqf-manage/SKILL.md))** | Multi-agent teams, large queues, cross-repository `--burn` sweeps, and CI conformance gates | Install plugin or copy [`skills/`](skills/) (Python 3.9+ stdlib) | On-demand Agent Skills + zero-LLM CLIs | Sub-second multi-repo `scan.py` (`--burn`, `--can`, `--human`, `--stale-claims`), collision-free `q-<hex>` IDs, batch compaction, and `validate.py --strict` conformance & `fix:` diagnostics |
+
+- **Seamless upgrades and mixed-tier safety:** Because Tiers 1 and 2 produce standard OQF v0.1 bundles, repositories can adopt `OQF-Lite` in seconds and upgrade to `OQF-Toolless` or `OQF-Plugin` later with zero file migration. When pairing a local Tier 1 worker with a Tier 3 multi-agent coordinator, isolate Lite tasks in a dedicated lane folder (such as `queue/local/`)—`OQF-Lite` workers automatically skip any item carrying `claim:` or `blocked_by:`.
+- **Cutoff resilience without mandatory version-control steps:** All three tiers check off completed `- [x]` milestones in place during execution and offload non-blocking mysteries to `queue/triage.md` in one line, preserving on-disk resume state across sudden usage cutoffs even in non-git workspaces.
 
 ## Samples & Companion Use Cases
 

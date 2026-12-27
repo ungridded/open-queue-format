@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta, timezone
 import json
@@ -40,6 +41,8 @@ _PYYAML_MOD = yaml
 RESERVED_FILES = frozenset({"index.md", "handoff.md", "triage.md", "log.md"})
 STATUSES = frozenset({"triage", "open", "blocked", "needs-human", "done", "dropped"})
 TERMINAL_STATUSES = frozenset({"done", "dropped"})
+_PARKED_STATUSES = frozenset({"triage", "blocked", "needs-human"})
+_CLAIM_SYNONYM_STATUSES = frozenset({"claimed", "in-progress", "in_progress", "working", "active"})
 PRIORITIES = frozenset({"p0", "p1", "p2", "p3", "p4"})
 EFFORTS = frozenset({"xs", "s", "m", "l", "xl"})
 MODES = frozenset({"autonomous", "interactive"})
@@ -1676,7 +1679,12 @@ class Validator:
         has_root_index = root_index in md_files
 
         if not has_root_index:
-            self.error("index.md", None, "E001", "missing required bundle-root index.md")
+            self.error(
+                "index.md",
+                None,
+                "E001",
+                'missing required bundle-root index.md; fix: create index.md with ---\\noqf_version: "0.1"\\n---',
+            )
 
         # Process root index.md first so workspace_root & declared capabilities are settled
         if has_root_index:
@@ -1751,7 +1759,12 @@ class Validator:
         lines = _split_lines(text)
         if path.parent != self.bundle:
             if lines and lines[0] == "---":
-                self.error(path, 1, "E004", "subdirectory index.md must not contain YAML frontmatter")
+                self.error(
+                    path,
+                    1,
+                    "E004",
+                    "subdirectory index.md must not contain YAML frontmatter (only the bundle root index.md declares oqf_version); fix: remove the leading '---' YAML block",
+                )
                 # Skip past frontmatter block if closed so body links can still be scanned cleanly
                 _, _, _, body_lines, body_start, _ = split_frontmatter(
                     text, force_stdlib=self.force_stdlib_yaml
@@ -1768,7 +1781,7 @@ class Validator:
                 path,
                 1,
                 "E001",
-                'root index.md must begin with YAML frontmatter declaring oqf_version (e.g. "0.1")',
+                'root index.md must begin with YAML frontmatter declaring oqf_version (e.g. "0.1"); fix: add leading ---\\noqf_version: "0.1"\\n--- frontmatter to index.md',
             )
             return
         if state != "ok":
@@ -1782,14 +1795,14 @@ class Validator:
                 path,
                 ver_line,
                 "E001",
-                'root index.md must declare a non-empty string oqf_version (e.g. "0.1")',
+                'root index.md must declare a non-empty string oqf_version (e.g. "0.1"); fix: add oqf_version: "0.1" to index.md frontmatter',
             )
         elif not isinstance(raw_ver, str):
             self.error(
                 path,
                 ver_line,
                 "E001",
-                f'oqf_version must be a quoted string (e.g. "0.1"), not {type(raw_ver).__name__} {raw_ver!r}',
+                f'oqf_version must be a quoted string (e.g. "0.1"), not {type(raw_ver).__name__} {raw_ver!r}; fix: quote the version string as oqf_version: "0.1"',
             )
         else:
             self.oqf_version = raw_ver
@@ -1915,7 +1928,12 @@ class Validator:
 
         lines = _split_lines(text)
         if lines and lines[0] == "---":
-            self.error(path, 1, "E006", "triage.md must not contain YAML frontmatter")
+            self.error(
+                path,
+                1,
+                "E006",
+                "triage.md must not contain YAML frontmatter; fix: remove the leading '---' YAML block and start directly with Markdown headings or '- [ ]' bullets",
+            )
 
         open_bullets = 0
         top_indent: int | None = None
@@ -1949,7 +1967,12 @@ class Validator:
         scan_lines = lines
         scan_start = 1
         if lines and lines[0] == "---":
-            self.error(path, 1, "E006", "log.md must not contain YAML frontmatter")
+            self.error(
+                path,
+                1,
+                "E006",
+                "log.md must not contain YAML frontmatter; fix: remove the leading '---' YAML block and start directly with '# ...' or '## YYYY-MM-DD' headings",
+            )
             for idx in range(1, len(lines)):
                 if lines[idx] == "---":
                     scan_lines = lines[idx + 1 :]
@@ -2018,6 +2041,7 @@ class Validator:
 
         # Validate status
         status_line = self._line_of(line_map, "status")
+        status_val: Any = raw_status
         if not isinstance(raw_status, str):
             self.warn(
                 path,
@@ -2025,22 +2049,23 @@ class Validator:
                 "W115",
                 f"status should be a string, found {type(raw_status).__name__} {raw_status!r}",
             )
+        if not isinstance(status_val, str) or status_val not in STATUSES:
+            if str(status_val).strip().lower() in _CLAIM_SYNONYM_STATUSES:
+                status_msg = (
+                    f"unknown status value {status_val!r}; expected one of {sorted(STATUSES)} "
+                    f"(OQF has no {status_val!r} status; fix: keep 'status: open' and add a 'claim: {{by, at, expires_at}}' mapping)"
+                )
+            else:
+                status_msg = (
+                    f"unknown status value {status_val!r}; expected one of {sorted(STATUSES)}; "
+                    "fix: set 'status' to one of 'triage', 'open', 'blocked', 'needs-human', 'done', or 'dropped'"
+                )
             self.warn(
                 path,
                 status_line,
                 "W105",
-                f"unknown status value {raw_status!r}; expected one of {sorted(STATUSES)}",
+                status_msg,
             )
-            status_val: Any = raw_status
-        else:
-            status_val = raw_status
-            if status_val not in STATUSES:
-                self.warn(
-                    path,
-                    status_line,
-                    "W105",
-                    f"unknown status value {status_val!r}; expected one of {sorted(STATUSES)}",
-                )
 
         is_terminal = isinstance(status_val, str) and status_val in TERMINAL_STATUSES
         if is_archived and not is_terminal:
@@ -2125,7 +2150,7 @@ class Validator:
             )
 
         # Lease / claim (§5.2)
-        self._check_claim(path, meta, line_map, is_terminal)
+        self._check_claim(path, meta, line_map, is_terminal, status_val)
 
         # Dependencies & superseded_by (§5.1, §5.3)
         blockers, has_invalid_blocker = self._extract_blocked_by(path, meta, line_map)
@@ -2168,7 +2193,7 @@ class Validator:
                 path,
                 self._line_of(line_map, "mode"),
                 "W109",
-                "mode: autonomous requires at least one non-blank done_when completion criterion",
+                "mode: autonomous requires at least one non-blank done_when completion criterion; fix: add at least one concrete check to 'done_when: [...]' or use 'mode: interactive'",
             )
 
         # created, resolved, verified (§6.3, §6.4)
@@ -2287,7 +2312,7 @@ class Validator:
                 path,
                 key_line,
                 "W115",
-                f"{key} expects a YAML list of strings, found mapping (ignored)",
+                f"{key} expects a YAML list of strings, found mapping (ignored); fix: wrap the value in a YAML list (e.g. [value])",
             )
             return []
         else:
@@ -2295,7 +2320,7 @@ class Validator:
                 path,
                 key_line,
                 "W115",
-                f"{key} expects a YAML list; {type(raw).__name__} was promoted to a 1-item list",
+                f"{key} expects a YAML list; {type(raw).__name__} was promoted to a 1-item list; fix: wrap the value in a YAML list (e.g. [value])",
             )
             seq = [raw]
             promoted = True
@@ -2348,7 +2373,7 @@ class Validator:
                 path,
                 key_line,
                 "W115",
-                "blocked_by expects a YAML list of item IDs, found mapping",
+                "blocked_by expects a YAML list of item IDs, found mapping; fix: wrap the value in a YAML list (e.g. [value])",
             )
             return [BlockerEntry(raw=raw, line=key_line)], True
         else:
@@ -2356,7 +2381,7 @@ class Validator:
                 path,
                 key_line,
                 "W115",
-                f"blocked_by expects a YAML list; {type(raw).__name__} was promoted to a 1-item list",
+                f"blocked_by expects a YAML list; {type(raw).__name__} was promoted to a 1-item list; fix: wrap the value in a YAML list (e.g. [value])",
             )
             seq = [raw]
             promoted = True
@@ -2403,7 +2428,7 @@ class Validator:
                 path,
                 line,
                 "W101",
-                f"{field_name} {value!r} is not a valid RFC 3339 timestamp with UTC 'Z' or numeric offset",
+                f'{field_name} {value!r} is not a valid RFC 3339 timestamp with UTC \'Z\' or numeric offset; fix: use a quoted RFC 3339 UTC timestamp formatted as "YYYY-MM-DDTHH:MM:SSZ" (run: date -u +%Y-%m-%dT%H:%M:%SZ)',
             )
             return None
         dt, is_date_only = parsed
@@ -2422,6 +2447,7 @@ class Validator:
         meta: dict[Any, Any],
         line_map: dict[tuple[Any, ...], int],
         is_terminal: bool,
+        status_val: Any = None,
     ) -> None:
         raw_claim = meta.get("claim")
         if is_blank(raw_claim):
@@ -2432,8 +2458,23 @@ class Validator:
                 path,
                 claim_line,
                 "W107",
-                "residual claim present on terminal (done/dropped) item; remove claim when closing an item",
+                "residual claim present on terminal (done/dropped) item; fix: delete the 'claim:' block from frontmatter when closing an item",
             )
+
+        by_raw = raw_claim.get("by") if isinstance(raw_claim, dict) else None
+        if not is_terminal and status_val in _PARKED_STATUSES:
+            is_human_lease = (
+                status_val == "needs-human"
+                and isinstance(by_raw, str)
+                and by_raw.strip().startswith("human:")
+            )
+            if not is_human_lease:
+                self.info(
+                    path,
+                    claim_line,
+                    "I206",
+                    f"claim present on parked (status: {status_val}) item (active agent claims hide needs-human items from the human inbox); fix: delete the 'claim:' block when parking an item to blocked, needs-human, or triage",
+                )
 
         if not isinstance(raw_claim, dict):
             self.warn(
@@ -2444,7 +2485,6 @@ class Validator:
             )
             return
 
-        by_raw = raw_claim.get("by")
         exp_raw = raw_claim.get("expires_at")
         at_raw = raw_claim.get("at")
 
@@ -2495,7 +2535,7 @@ class Validator:
                 path,
                 self._line_of(line_map, "claim", "expires_at", default=claim_line),
                 "W101",
-                f"claim.expires_at ({exp_raw!r}) must be strictly later than claim.at ({at_raw!r})",
+                f"claim.expires_at ({exp_raw!r}) must be strictly later than claim.at ({at_raw!r}); fix: set 'claim.expires_at' to a UTC timestamp strictly after 'claim.at'",
             )
 
         if not is_terminal and has_string_by and exp_dt is not None and self.now >= exp_dt:
@@ -2503,7 +2543,7 @@ class Validator:
                 path,
                 self._line_of(line_map, "claim", "expires_at", default=claim_line),
                 "W107",
-                f"claim held by {by_raw!r} expired at {exp_raw!r}",
+                f"claim held by {by_raw!r} expired at {exp_raw!r}; fix: renew 'claim.expires_at' with a future UTC timestamp (date -u +%Y-%m-%dT%H:%M:%SZ) or delete 'claim:' if idle",
             )
 
     def _check_created(
@@ -2555,7 +2595,7 @@ class Validator:
                 path,
                 ln,
                 "W107",
-                f"resolved metadata present on non-terminal item (status {status_val!r})",
+                f"resolved metadata present on non-terminal item (status {status_val!r}); fix: remove 'resolved:' while active, or set 'status' to 'done' or 'dropped'",
             )
         if not isinstance(raw, dict):
             self.warn(
@@ -2999,7 +3039,7 @@ class Validator:
                             item.path,
                             entry.line,
                             "W110",
-                            f"active done item is missing declared {field_name} target {entry.value!r}",
+                            f"active done item is missing declared {field_name} target {entry.value!r}; fix: create/verify the declared file path before setting 'status: done', or update the path list",
                         )
                     else:
                         self.info(
@@ -3098,7 +3138,7 @@ class Validator:
 # ---------------------------------------------------------------------------
 
 
-def main(argv: list[str] | None = None) -> int:
+def _main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="validate.py",
         description="Validate an Open Queue Format (OQF) v0.1 bundle.",
@@ -3124,7 +3164,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="DATETIME",
         help="override evaluation clock with an RFC 3339 date-time or full-date",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(list(argv) if argv is not None else None)
 
     if args.bundle_root is None:
         default_dir = Path("./queue")
@@ -3190,6 +3230,22 @@ def main(argv: list[str] | None = None) -> int:
     if errors > 0 or (args.strict and warnings > 0):
         return 1
     return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except SystemExit:
+        raise
+    except KeyboardInterrupt:
+        return 130
+    except Exception as exc:  # noqa: BLE001
+        detail = " ".join(str(exc).splitlines())
+        sys.stderr.write(
+            f"error: unexpected validator failure ({type(exc).__name__}: {detail}); "
+            "do NOT open or edit validate.py — inspect queue/*.md YAML frontmatter directly.\n"
+        )
+        return 1
 
 
 if __name__ == "__main__":

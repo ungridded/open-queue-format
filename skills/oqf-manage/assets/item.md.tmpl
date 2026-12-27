@@ -1,37 +1,26 @@
 ---
-# Minimum valid OQF v0.1 item requires ONLY `status`. Delete optional fields you do not need.
-# Name the file `<id>-<slug>.md` using 4-8 lowercase hex chars (e.g., `q-a7f3-fix-null-token.md`).
-id: q-0000
-title: Replace with concise action-oriented title
-description: Replace with a one-sentence summary for directory maps and CLI scan digests.
+# Only `status` is required in OQF v0.1. Omit `id` and name the file `<verb>-<target>-<detail>.md`
+# (stem becomes the ID), or mint a random ID (`python3 -c "import secrets; print('q-' + secrets.token_hex(2))"`),
+# set `id: q-...`, and name the file `<id>-<slug>.md`.
+# For timestamps (`created`, `claim`, `resolved`), always run `date -u +%Y-%m-%dT%H:%M:%SZ` — never invent dates.
 status: open                       # triage | open | blocked | needs-human | done | dropped
-priority: p2                       # p0 | p1 | p2 | p3 | p4 (default: p2)
-effort: m                          # xs | s | m | l | xl (default: m)
-mode: autonomous                   # autonomous (requires done_when) | interactive
-capabilities: [local-code]         # vendor-neutral capability slugs
-tags: []
-blocked_by: []                     # in-bundle item IDs that must reach status: done first
-created: { by: "agent/planner-v1", at: "2026-10-15T00:00:00Z" }
-start_from:
-  - src/example.py
-deliver_to:
-  - src/example.py
-  - tests/test_example.py
-done_when:
-  - "Replace with concrete, verifiable outcome landed in deliver_to"
-  - "Relevant unit tests or validation checks pass"
+priority: p2                       # p0 | p1 | p2 | p3 | p4
+effort: s                          # xs | s | m | l | xl
+mode: interactive                  # switch to `autonomous` ONLY with concrete, runnable `done_when` checks
+start_from: []                     # workspace-relative paths to inspect first
+deliver_to: []                     # workspace-relative paths where durable changes must land
+done_when: []                      # concrete commands or verifiable checks required before `status: done`
 ---
 
 ## Context
 
-State the problem, constraints, and why this work matters so a fresh session can execute without prior chat history.
+Describe the problem, constraints, and target outcome so a fresh session can execute without chat history.
 
-## Steps
+## Done When
 
-1. Inspect the files listed in `start_from`.
-2. Land durable changes in `deliver_to`.
-3. Verify every criterion in `done_when` before closing with `status: done`.
+- [ ] Durable output landed in `deliver_to` (check off `- [x]` progressively as each milestone passes)
+- [ ] Verification checks pass (for `status: needs-human`, replace with a 1-step `## Human Gate`)
 
-## Acceptance
+## Notes
 
-List exact commands or checks used to confirm completion (for `status: needs-human` items, replace `## Steps` and `## Acceptance` with a concise single-step `## Human Gate`).
+- Record 1-line progress breadcrumbs here as milestones pass so interrupted sessions can resume cleanly.

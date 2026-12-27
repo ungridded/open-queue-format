@@ -15,6 +15,7 @@ YAML 1.2 Core Schema parser fallback.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 import json
 import math
@@ -2176,9 +2177,9 @@ def _print_items_text(
             print("   deliver_to: " + ", ".join(item["deliver_to"]))
 
 
-def main(argv: list[str] | None = None) -> int:
+def _main(argv: Sequence[str] | None = None) -> int:
     parser = build_arg_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(list(argv) if argv is not None else None)
 
     # Validate PATHS
     cli_paths: list[Path] = []
@@ -2348,6 +2349,22 @@ def main(argv: list[str] | None = None) -> int:
     else:
         _print_items_text(now_str, bundles_out, sorted_items)
     return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except SystemExit:
+        raise
+    except KeyboardInterrupt:
+        return 130
+    except Exception as exc:  # noqa: BLE001
+        detail = " ".join(str(exc).splitlines())
+        sys.stderr.write(
+            f"error: unexpected scanner failure ({type(exc).__name__}: {detail}); "
+            "do NOT open or edit scan.py — inspect queue/*.md frontmatter directly or run validate.py.\n"
+        )
+        return 1
 
 
 if __name__ == "__main__":
